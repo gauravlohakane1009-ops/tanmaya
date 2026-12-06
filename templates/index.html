@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Segmentation Using Eigenvalues and Eigenvectors</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <!-- Chart.js for interactive charts; automatic Matplotlib fallback is built in if offline -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+  <script src="{{ url_for('static', filename='js/script.js') }}" defer></script>
+</head>
+<body>
+  <!-- Sticky Top Navigation Bar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#dashboard" class="brand">
+        <span class="brand-badge">λ·v</span>
+        <span class="brand-text">EigenSegment</span>
+      </a>
+      <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="nav-links" id="nav-links">
+        <a href="#dashboard">Dashboard</a>
+        <a href="#dataset">Dataset</a>
+        <a href="#standardization">Standardization</a>
+        <a href="#covariance">Covariance</a>
+        <a href="#eigen">Eigenvalues</a>
+        <a href="#pca">PCA</a>
+        <a href="#clustering">Clustering</a>
+        <a href="#learn">Learn</a>
+        <a href="#applications">Applications</a>
+        <a href="#conclusion">Conclusion</a>
+      </nav>
+      <button class="btn btn-primary btn-sm nav-cta" id="btn-run-nav">Run Complete Analysis</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. DASHBOARD / HOME SECTION -->
+    <section id="dashboard" class="hero-section">
+      <div class="container">
+        <div class="hero-card">
+          <div class="pill-tag">Engineering Mathematics &bull; Linear Algebra &amp; Machine Learning</div>
+          <h1>Customer Segmentation Using Eigenvalues and Eigenvectors</h1>
+          <p class="hero-subtitle">Understanding customer behaviour using Linear Algebra and Machine Learning.</p>
+          <p class="hero-intro">
+            Businesses serve customers with very different buying habits. Instead of sending the same generic
+            message to everyone, companies divide customers into distinct groups (segments) based on spending,
+            visit frequency, and basket size. Using <strong>Standardization</strong>, the <strong>Covariance Matrix</strong>,
+            <strong>Eigenvalues &amp; Eigenvectors</strong>, <strong>PCA</strong>, and <strong>K-Means Clustering</strong>,
+            we transform raw customer numbers into clear, actionable business segments.
+          </p>
+
+          <!-- Interactive Complete Analysis Control -->
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg" id="btn-run-complete">
+              <span class="btn-icon">&#9654;</span>
+              Run Complete Analysis
+            </button>
+            <a href="#dataset" class="btn btn-outline btn-lg">Explore Customer Dataset</a>
+          </div>
+
+          <!-- Global Status / Loading / Success Banner -->
+          <div id="analysis-banner" class="status-banner hidden" role="status" aria-live="polite">
+            <div class="spinner hidden" id="analysis-spinner"></div>
+            <span id="analysis-banner-text"></span>
+          </div>
+
+          <!-- 8-Step Interactive Pipeline Progress Bar -->
+          <div class="pipeline-tracker" id="pipeline-tracker">
+            <div class="pipeline-step" data-step="1"><span class="step-dot">1</span>Load Dataset</div>
+            <div class="pipeline-step" data-step="2"><span class="step-dot">2</span>Standardize</div>
+            <div class="pipeline-step" data-step="3"><span class="step-dot">3</span>Covariance</div>
+            <div class="pipeline-step" data-step="4"><span class="step-dot">4</span>Eigenvalues</div>
+            <div class="pipeline-step" data-step="5"><span class="step-dot">5</span>PCA</div>
+            <div class="pipeline-step" data-step="6"><span class="step-dot">6</span>K-Means</div>
+            <div class="pipeline-step" data-step="7"><span class="step-dot">7</span>Segments</div>
+            <div class="pipeline-step" data-step="8"><span class="step-dot">8</span>Visuals</div>
+          </div>
+        </div>
+
+        <!-- Four Summary Cards -->
+        <div class="summary-grid">
+          <div class="summary-card">
+            <div class="summary-label">Total Customers</div>
+            <div class="summary-value" id="stat-customers">{{ total_customers }}</div>
+            <div class="summary-note">Synthetic sample records</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">Customer Features</div>
+            <div class="summary-value" id="stat-features">{{ total_features }}</div>
+            <div class="summary-note">Spend, Visits, Basket Value</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">Principal Components</div>
+            <div class="summary-value" id="stat-pcs">3</div>
+            <div class="summary-note">Reduced to 2D (PC1 &amp; PC2)</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">Customer Segments</div>
+            <div class="summary-value" id="stat-segments">3</div>
+            <div class="summary-note">Low, Medium &amp; High Value</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. CUSTOMER DATASET SECTION -->
+    <section id="dataset" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="step-badge">Step 1</span>
+          <div>
+            <h2>Customer Dataset</h2>
+            <p>Inspect, search, filter, generate, download, or upload customer records with three numerical features.</p>
+          </div>
+        </div>
+
+        <div class="notice-box" id="dataset-origin-notice">
+          <strong>Synthetic Dataset Notice:</strong> The default dataset of 60 customers is <strong>synthetically generated</strong> for this educational demonstration. You may also upload your own CSV file.
+        </div>
+
+        <div class="card">
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <input
+                type="text"
+                id="search-customers"
+                class="input-field"
+                placeholder="Search ID, spend, visits..."
+                aria-label="Search customers"
+              />
+              <select id="filter-customers" class="input-field" aria-label="Filter customer records">
+                <option value="all">All Spend Levels</option>
+                <option value="low">Low Spend (&lt; ₹30,000)</option>
+                <option value="medium">Medium Spend (₹30,000 – ₹55,000)</option>
+                <option value="high">High Spend (&gt; ₹55,000)</option>
+              </select>
+            </div>
+
+            <div class="toolbar-group">
+              <button class="btn btn-secondary" id="btn-generate-data">Generate Sample Data</button>
+              <button class="btn btn-outline" id="btn-reset-default">Reset Default (60)</button>
+              <a href="/api/dataset/download" class="btn btn-outline">Download Sample CSV</a>
+              <label class="btn btn-primary file-upload-btn">
+                Upload CSV
+                <input type="file" id="csv-upload-input" accept=".csv" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="table-meta">
+            <span id="dataset-count-label">Showing 60 of 60 customers</span>
+            <span class="hint-text">CSV columns: <code>Annual Spend (₹)</code>, <code>Visits Per Month</code>, <code>Average Basket Value (₹)</code></span>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="data-table" id="dataset-table">
+              <thead>
+                <tr>
+                  <th>Customer ID</th>
+                  <th>Annual Spend (₹)</th>
+                  <th>Visits Per Month</th>
+                  <th>Average Basket Value (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="dataset-tbody">
+                <tr><td colspan="4" class="muted-center">Loading dataset...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. DATA STANDARDIZATION SECTION -->
+    <section id="standardization" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="step-badge">Step 2</span>
+          <div>
+            <h2>Data Standardization (Z-Score)</h2>
+            <p>Why standardization is required before computing covariance and eigenvalues.</p>
+          </div>
+          <button class="btn btn-primary section-action" id="btn-standardize">Perform Standardization</button>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="card">
+            <h3>Why Standardization Matters</h3>
+            <p>
+              <strong>Annual Spend</strong> is measured in tens of thousands of rupees (e.g., ₹20,000 to ₹75,000),
+              while <strong>Visits Per Month</strong> ranges from about 2 to 15. Without standardization, Annual Spend
+              would dominate the variance simply because of its larger numeric scale.
+            </p>
+            <div class="formula-box">
+              <div class="formula-label">Standardization Formula</div>
+              <div class="formula-math">Z = (X &minus; &mu;) / &sigma;</div>
+              <div class="formula-sub">where &mu; = Feature Mean and &sigma; = Standard Deviation</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Mean (&mu;) &amp; Standard Deviation (&sigma;)</h3>
+            <div id="std-stats-container" class="stats-placeholder">
+              Click <strong>"Perform Standardization"</strong> or <strong>"Run Complete Analysis"</strong> to calculate feature means and standard deviations.
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col-grid mt-20">
+          <div class="card">
+            <h3>Original Customer Data (X)</h3>
+            <div class="table-wrapper table-sm">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Spend (₹)</th>
+                    <th>Visits/Mo</th>
+                    <th>Basket (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="std-original-tbody">
+                  <tr><td colspan="4" class="muted-center">Run standardization to view values.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Standardized Dataset (Z)</h3>
+            <div class="table-wrapper table-sm">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Z (Spend)</th>
+                    <th>Z (Visits)</th>
+                    <th>Z (Basket)</th>
+                  </tr>
+                </thead>
+                <tbody id="std-z-tbody">
+                  <tr><td colspan="4" class="muted-center">Run standardization to view Z-scores.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. COVARIANCE MATRIX SECTION -->
+    <section id="covariance" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="step-badge">Step 3</span>
+          <div>
+            <h2>Covariance Matrix</h2>
+            <p>Measuring how pairs of standardized customer features vary together.</p>
+          </div>
+          <button class="btn btn-primary section-action" id="btn-covariance">Calculate Covariance Matrix</button>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="card">
+            <div class="card-top-row">
+              <h3>Computed 3&times;3 Covariance Matrix</h3>
+              <span class="chip hidden" id="cov-symmetry-badge">Symmetric: C<sup>T</sup> = C</span>
+            </div>
+            <div class="formula-box compact">
+              <span class="formula-math">C = (1 / n) Z<sup>T</sup>Z</span>
+            </div>
+            <div id="covariance-matrix-container" class="matrix-placeholder">
+              Click <strong>"Calculate Covariance Matrix"</strong> to compute C using NumPy.
+            </div>
+            <div id="covariance-trace" class="trace-note"></div>
+          </div>
+
+          <div class="card">
+            <h3>Mathematical Interpretation</h3>
+            <ul class="concept-list">
+              <li><strong>What Covariance Means:</strong> A positive covariance means two features increase together; a negative covariance means one increases while the other decreases; zero means no linear link.</li>
+              <li><strong>How Customer Features Move Together:</strong> Customers who visit more often and buy bigger baskets also have higher annual spend, creating strong positive covariance entries.</li>
+              <li><strong>Why the Matrix is Symmetric:</strong> Because <code>Cov(X, Y) = Cov(Y, X)</code>, entry <code>C[i, j]</code> always equals <code>C[j, i]</code>. By the Spectral Theorem, a real symmetric matrix always has real eigenvalues and perpendicular (orthogonal) eigenvectors!</li>
+            </ul>
+            <div id="covariance-pairs" class="pair-insights"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. EIGENVALUES & EIGENVECTORS SECTION -->
+    <section id="eigen" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="step-badge">Step 4</span>
+          <div>
+            <h2>Eigenvalues and Eigenvectors</h2>
+            <p>Finding the principal directions of maximum customer variation using <code>numpy.linalg.eigh()</code>.</p>
+          </div>
+          <button class="btn btn-primary section-action" id="btn-eigen">Calculate Eigenvalues</button>
+        </div>
+
+        <div class="card mb-20">
+          <div class="eigen-intro-grid">
+            <div class="formula-box">
+              <div class="formula-label">Eigenvalue Equation</div>
+              <div class="formula-math">A v = &lambda; v &nbsp;&nbsp;(here C v = &lambda; v)</div>
+              <div class="formula-sub">v = Eigenvector (direction) &bull; &lambda; = Eigenvalue (variance magnitude along v)</div>
+            </div>
+            <div class="eigen-why">
+              <h4>Why Eigenvectors Matter</h4>
+              <p>
+                Multiplying a vector by matrix <strong>C</strong> usually rotates and stretches it.
+                <strong>Eigenvectors (v)</strong> are special directions that do <em>not</em> change direction—they only scale by their <strong>eigenvalue (&lambda;)</strong>.
+                Sorting &lambda;<sub>1</sub> &ge; &lambda;<sub>2</sub> &ge; &lambda;<sub>3</sub> ranks customer directions from most informative to least informative.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="two-col-grid">
+          <div class="card">
+            <h3>Sorted Eigenvalues &amp; Eigenvectors (Live Python)</h3>
+            <div id="eigen-results-container" class="stats-placeholder">
+              Click <strong>"Calculate Eigenvalues"</strong> to compute &lambda; and v using <code>numpy.linalg.eigh()</code>.
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Visualizing Eigenvector Directions</h3>
+            <p class="small-desc">
+              Standardized customers projected onto the top two orthogonal eigenvectors: <strong>v<sub>1</sub> (PC1)</strong> captures the widest spread (largest &lambda;<sub>1</sub>), while <strong>v<sub>2</sub> (PC2)</strong> is perpendicular to v<sub>1</sub>.
+            </p>
+            <div class="chart-box">
+              <canvas id="eigen-direction-chart"></canvas>
+              <div id="eigen-canvas-empty" class="chart-empty">Run Eigenvalues or Complete Analysis to view direction axes.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. PCA SECTION -->
+    <section id="pca" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="step-badge">Step 5</span>
+          <div>
+            <h2>PCA &ndash; Principal Component Analysis</h2>
+            <p>Projecting 3 customer features onto 2 principal components while preserving maximum information.</p>
+          </div>
+          <button class="btn btn-primary section-action" id="btn-pca">Run PCA</button>
+        </div>
+
+        <div class="two-col-grid">
+          <!-- Live Computed PCA Panel -->
+          <div class="card">
+            <div class="card-top-row">
+              <h3>Live Calculated PCA (Current Dataset)</h3>
+              <span class="chip chip-blue">Computed via Scikit-learn</span>
+            </div>
+            <div id="pca-live-container" class="stats-placeholder">
+              Click <strong>"Run PCA"</strong> or <strong>"Run Complete Analysis"</strong> to see PC1, PC2, PC3 explained variance and cumulative variance.
+            </div>
+          </div>
+
+          <!-- Reference Presentation Results Panel -->
+          <div class="card card-reference">
+            <div class="card-top-row">
+              <h3>Presentation Reference Results (PPT)</h3>
+              <span class="chip chip-purple">Reference Example</span>
+            </div>
+            <p class="small-desc">
+              These are the fixed benchmark values from the college presentation slides for comparison with the live dataset:
+            </p>
+            <div class="ref-eigen-row">
+              <span><strong>Reference Eigenvalues (&lambda;):</strong></span>
+              <code>2.84, 0.16, 0.06</code>
+            </div>
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th>Component</th>
+                  <th>Variance Explained</th>
+                  <th>Cumulative Variance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>PC1</strong></td>
+                  <td>{{ reference_results.explained_variance_pct.PC1 }}%</td>
+                  <td>{{ reference_results.cumulative_variance_pct.PC1 }}%</td>
+                </tr>
+                <tr>
+                  <td><strong>PC2</strong></td>
+                  <td>{{ reference_results.explained_variance_pct.PC2 }}%</td>
+                  <td>{{ reference_results.cumulative_variance_pct.PC2 }}%</td>
+                </tr>
+                <tr>
+                  <td><strong>PC3</strong></td>
+                  <td>{{ reference_results.explained_variance_pct.PC3 }}%</td>
+                  <td>{{ reference_results.cumulative_variance_pct.PC3 }}%</td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="ref-footnote">
+              Notice how PC1 + PC2 retain <strong>98.1%</strong> of total information, allowing safe reduction from 3D to 2D.
+            </p>
+          </div>
+        </div>
+
+        <div class="two-col-grid mt-20">
+          <div class="card">
+            <h3>Explained Variance Bar Chart (Live Dataset)</h3>
+            <div class="chart-box">
+              <canvas id="pca-variance-chart"></canvas>
+              <img id="pca-variance-fallback" class="chart-fallback hidden" alt="PCA Explained Variance Chart" />
+              <div id="pca-chart-empty" class="chart-empty">Run PCA to generate the explained variance bar chart.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>2D &amp; 3D Principal Component Scores</h3>
+            <div class="table-wrapper table-sm">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Customer ID</th>
+                    <th>PC1</th>
+                    <th>PC2</th>
+                    <th>PC3</th>
+                  </tr>
+                </thead>
+                <tbody id="pca-scores-tbody">
+                  <tr><td colspan="4" class="muted-center">Run PCA to inspect transformed customer coordinates.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. K-MEANS CLUSTERING SECTION -->
+    <section id="clustering" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="step-badge">Step 6</span>
+          <div>
+            <h2>K-Means Customer Clustering (k = 3)</h2>
+            <p>Grouping customers into Low-Value, Medium-Value, and High-Value segments using PCA coordinates.</p>
+          </div>
+          <button class="btn btn-primary section-action" id="btn-clustering">Run K-Means Clustering</button>
+        </div>
+
+        <!-- Actual Computed Segment Cards -->
+        <div class="subsection-title-row">
+          <h3>Actual Computed Segments (Current Dataset)</h3>
+          <span class="chip chip-blue">Live K-Means Output</span>
+        </div>
+        <div class="segments-grid" id="live-segments-grid">
+          <div class="segment-card segment-placeholder">
+            Click <strong>"Run K-Means Clustering"</strong> or <strong>"Run Complete Analysis"</strong> to compute real customer segments from the active dataset.
+          </div>
+        </div>
+
+        <!-- Scatter Plot -->
+        <div class="card mt-20">
+          <div class="card-top-row">
+            <h3>Customer Clustering Scatter Plot (PC1 vs PC2)</h3>
+            <span class="hint-text" id="kmeans-inertia-label"></span>
+          </div>
+          <div class="chart-box chart-box-tall">
+            <canvas id="kmeans-scatter-chart"></canvas>
+            <img id="kmeans-scatter-fallback" class="chart-fallback hidden" alt="K-Means Customer Clusters Scatter Plot" />
+            <div id="kmeans-chart-empty" class="chart-empty">Run K-Means Clustering to plot customer clusters and centroids.</div>
+          </div>
+        </div>
+
+        <!-- Reference Presentation Clustering Results -->
+        <div class="card card-reference mt-20">
+          <div class="card-top-row">
+            <h3>Presentation Reference Segments (PPT Example)</h3>
+            <span class="chip chip-purple">Reference Example</span>
+          </div>
+          <p class="small-desc">
+            Reference cluster averages from the presentation slides (kept separate from the live computed cards above):
+          </p>
+          <div class="segments-grid">
+            {% for seg in reference_results.segments %}
+            <div class="segment-card segment-{{ seg.theme }} ref-segment-card">
+              <div class="segment-badge">{{ seg.tier }}</div>
+              <div class="segment-count">{{ seg.count }} customers</div>
+              <ul class="segment-metrics">
+                <li><span>Average Spend:</span><strong>{{ seg.avg_spend_display }}</strong></li>
+                <li><span>Visits / Month:</span><strong>{{ seg.avg_visits_display }}</strong></li>
+                <li><span>Recommendation:</span><strong>{{ seg.recommendation }}</strong></li>
+              </ul>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. LEARNING SECTION -->
+    <section id="learn" class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="step-badge">Concepts</span>
+          <div>
+            <h2>Learning Section: Simple Mathematical Guide</h2>
+            <p>Beginner-friendly explanations and intuitive examples for every concept in this project.</p>
+          </div>
+        </div>
+
+        <div class="learn-grid">
+          <article class="card learn-card">
+            <h3>1. What is Customer Segmentation?</h3>
+            <p>
+              Dividing a large customer base into smaller groups where people inside each group behave similarly.
+              <strong>Example:</strong> Grouping 60 store shoppers into occasional bargain buyers, regular monthly shoppers, and loyal high-spending VIPs.
+            </p>
+          </article>
+
+          <article class="card learn-card">
+            <h3>2. What is an Eigenvalue (&lambda;)?</h3>
+            <p>
+              A number showing how much spread (information/variance) exists along an eigenvector's direction.
+              <strong>Example:</strong> If &lambda;<sub>1</sub> = 2.84 and &lambda;<sub>2</sub> = 0.16, the first axis holds nearly 18&times; more information than the second!
+            </p>
+          </article>
+
+          <article class="card learn-card">
+            <h3>3. What is an Eigenvector (v)?</h3>
+            <p>
+              A special direction vector that keeps pointing the same way when transformed by a matrix: <code>Av = &lambda;v</code>.
+              <strong>Example:</strong> Stretching a rubber sheet along its main diagonal leaves points on that diagonal pointing in the exact same direction.
+            </p>
+          </article>
+
+          <article class="card learn-card">
+            <h3>4. What is a Covariance Matrix?</h3>
+            <p>
+              A square, symmetric table showing how every pair of features moves together.
+              <strong>Example:</strong> If Spend and Visits both rise together, their covariance is positive (+0.90). Diagonal entries show each feature's own variance (1.0 after standardization).
+            </p>
+          </article>
+
+          <article class="card learn-card">
+            <h3>5. What is PCA?</h3>
+            <p>
+              Principal Component Analysis rotates data onto the top eigenvectors so we can drop low-variance axes without losing much detail.
+              <strong>Example:</strong> Compressing 3 features (Spend, Visits, Basket) into 2 coordinates (PC1, PC2) while keeping ~98% of the information.
+            </p>
+          </article>
+
+          <article class="card learn-card">
+            <h3>6. What is K-Means Clustering?</h3>
+            <p>
+              An unsupervised algorithm that places <em>k</em> cluster centers (centroids) and assigns each customer to the nearest center, updating centers until groups stabilize.
+              <strong>Example:</strong> Splitting 60 points on the PC1&ndash;PC2 map into 3 clear clusters.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. REAL-WORLD APPLICATIONS SECTION -->
+    <section id="applications" class="section section-alt">
+      <div class="container">
+        <div class="section-header">
+          <span class="step-badge">Impact</span>
+          <div>
+            <h2>Real-World Applications</h2>
+            <p>How industries apply Eigenvalues, PCA, and Customer Segmentation every day.</p>
+          </div>
+        </div>
+
+        <div class="apps-grid">
+          <div class="card app-card">
+            <div class="app-icon">&#128722;</div>
+            <h3>E-commerce</h3>
+            <p>Personalised offers, dynamic product recommendations, and targeted festival discount coupons based on purchase history.</p>
+          </div>
+
+          <div class="card app-card">
+            <div class="app-icon">&#127974;</div>
+            <h3>Banking</h3>
+            <p>Customer grouping for tailored loan eligibility, credit card tiers, wealth management, and risk profiling.</p>
+          </div>
+
+          <div class="card app-card">
+            <div class="app-icon">&#127916;</div>
+            <h3>Streaming</h3>
+            <p>Content recommendations and watch-pattern clustering to suggest relevant movies, shows, and playlists.</p>
+          </div>
+
+          <div class="card app-card">
+            <div class="app-icon">&#128241;</div>
+            <h3>Retail &amp; Telecom</h3>
+            <p>Customer retention, loyalty point design, and early churn reduction by spotting declining visit frequency.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. CONCLUSION SECTION -->
+    <section id="conclusion" class="section">
+      <div class="container">
+        <div class="conclusion-card">
+          <span class="pill-tag">Conclusion</span>
+          <blockquote>
+            &ldquo;Eigenvectors identify important directions in customer data. Eigenvalues measure the information captured in each direction. PCA reduces dimensionality, while K-Means identifies meaningful customer segments.&rdquo;
+          </blockquote>
+
+          <div class="thank-you-box">
+            <h3>Thank You!</h3>
+            <p>
+              Engineering Mathematics Presentation &amp; Practical Demonstration &bull;
+              Powered by Python, Flask, NumPy, Pandas, Scikit-learn, and Chart.js / Matplotlib.
+            </p>
+            <div class="conclusion-actions">
+              <a href="#dashboard" class="btn btn-primary">Back to Dashboard</a>
+              <button class="btn btn-outline" id="btn-rerun-conclusion">Re-run Complete Analysis</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Customer Segmentation Using Eigenvalues and Eigenvectors &bull; Engineering Mathematics Project</p>
+    </div>
+  </footer>
+</body>
+</html>
